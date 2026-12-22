@@ -26,6 +26,7 @@ import SourceModal from '@/components/dashboard/SourceModal';
 import ModalLoading from '@/components/ui/ModalLoading';
 import { KeyboardShortcuts } from '@/components/ui/KeyboardShortcuts';
 import StopProcessingButton from '@/components/dashboard/StopProcessingButton';
+import { buildCanonicalDescription } from '@/lib/validation/canonical-description';
 
 // Lazy load heavy modals
 const DNAModal = lazy(() => import('@/components/dashboard/DNAModal'));
@@ -1437,7 +1438,7 @@ Respond ONLY with valid JSON, no other text.`;
   useEffect(() => {
     if (activeSection === 'PROCESSING' && !validationSessionId && !isValidating && normalizedAnalysis && state.niche) {
       console.log('[AutoValidation] Starting deep validation from PROCESSING page');
-      startValidation(state.niche, normalizedAnalysis.solution || state.niche, geography);
+      startValidation(state.niche, buildCanonicalDescription(state.niche, normalizedAnalysis), geography);
     }
   }, [activeSection]);
 

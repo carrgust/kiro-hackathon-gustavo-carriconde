@@ -242,16 +242,13 @@ export async function calculateSubcategoryScore(
     return 50; // Neutral score when no sources found
   }
 
-  // Calculate score based on found sources
-  const avgRelevance = foundSources.reduce((sum, s) => sum + (s.relevanceScore || 50), 0) / foundSources.length;
-  const avgImpact = foundSources.reduce((sum, s) => sum + (s.impactOnScore || 0), 0) / foundSources.length;
-
-  // Base score from relevance + impact adjustment
-  let score = Math.round(avgRelevance + avgImpact);
-
-  // Bonus for multiple sources found
-  if (foundSources.length >= 3) score += 5;
-  if (foundSources.length >= 4) score += 5;
+  // Direction comes from the impact of the evidence; relevance only weighs each source.
+  // Impact goes from -20 to +20, so 2.5 spreads it over the whole scale around the neutral 50.
+  const relevance = (s: AnalyzedSource) => s.relevanceScore ?? 50;
+  const totalRelevance = foundSources.reduce((sum, s) => sum + relevance(s), 0);
+  if (totalRelevance === 0) return 50;
+  const impact = foundSources.reduce((sum, s) => sum + (s.impactOnScore || 0) * relevance(s), 0) / totalRelevance;
+  const score = Math.round(50 + impact * 2.5);
 
   // Clamp to valid range
   return Math.min(100, Math.max(1, score));

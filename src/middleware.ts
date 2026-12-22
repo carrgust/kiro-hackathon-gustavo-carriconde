@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 /**
- * Rate limiter — protects API routes from abuse.
+ * Password gate and rate limiter — protects API routes and /admin.
+ *
+ * Every request needs APP_PASSWORD through HTTP Basic (any user name).
+ * Without APP_PASSWORD set, everything but the health check is refused.
+ *
  * Uses in-memory sliding window per IP. Resets on deploy/restart.
  *
  * Limits:
@@ -50,16 +54,51 @@ function isRateLimited(ip: string, limit: number): boolean {
   return valid.length > limit;
 }
 
-export function middleware(req: NextRequest) {
-  const { pathname } = req.nextUrl;
+async function sha256(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
+}
 
-  // Only rate-limit API routes
-  if (!pathname.startsWith('/api/')) {
-    return NextResponse.next();
+/** Returns the refusal, or null when the request carries the right password. */
+async function requirePassword(req: NextRequest): Promise<NextResponse | null> {
+  const expected = process.env.APP_PASSWORD;
+  if (!expected) {
+    return NextResponse.json({ error: 'APP_PASSWORD is not set on the server' }, { status: 503 });
   }
+
+  const [scheme, encoded] = (req.headers.get('authorization') || '').split(' ');
+  let received = '';
+  if (scheme.toLowerCase() === 'basic' && encoded) {
+    try {
+      const bytes = Uint8Array.from(atob(encoded), c => c.charCodeAt(0));
+      const credentials = new TextDecoder().decode(bytes);
+      received = credentials.slice(credentials.indexOf(':') + 1);
+    } catch {
+      // Malformed header: treated as a wrong password
+    }
+  }
+
+  // Compares digests so the time taken says nothing about the password
+  if ((await sha256(received)) === (await sha256(expected))) return null;
+  return NextResponse.json(
+    { error: 'Password required' },
+    { status: 401, headers: { 'WWW-Authenticate': 'Basic realm="Curatos", charset="UTF-8"' } }
+  );
+}
+
+export async function middleware(req: NextRequest) {
+  const { pathname } = req.nextUrl;
 
   // Skip health check
   if (pathname === '/api/health') {
+    return NextResponse.next();
+  }
+
+  const denied = await requirePassword(req);
+  if (denied) return denied;
+
+  // Only rate-limit API routes
+  if (!pathname.startsWith('/api/')) {
     return NextResponse.next();
   }
 
@@ -84,5 +123,5 @@ export function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: '/api/:path*',
+  matcher: ['/api/:path*', '/admin/:path*'],
 };
