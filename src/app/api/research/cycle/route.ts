@@ -82,7 +82,11 @@ export async function POST(request: NextRequest) {
     // Call orchestrator to decide next action
     const orchestrateResponse = await fetch(`${request.nextUrl.origin}/api/agent/orchestrate`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        // The orchestrator sits behind the same password gate (src/middleware.ts)
+        Authorization: request.headers.get('authorization') ?? ''
+      },
       body: JSON.stringify({ context })
     });
 

@@ -109,7 +109,7 @@ git clone https://github.com/carrgust/kiro-hackathon-gustavo-carriconde.git
 cd kiro-hackathon-gustavo-carriconde
 npm install
 cp .env.local.example .env.local
-# Edit .env.local with your DATABASE_URL, OPENROUTER_API_KEY, SERPER_API_KEY, NEXTAUTH_SECRET
+# Edit .env.local with your DATABASE_URL, APP_PASSWORD, OPENROUTER_API_KEY, SERPER_API_KEY, NEXTAUTH_SECRET
 npx prisma generate && npx prisma migrate dev
 npm run dev
 # Open http://localhost:5001
